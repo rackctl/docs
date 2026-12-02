@@ -90,6 +90,11 @@ knowing whether a cluster exists — which the tool looks up.
 
 Read-only, and exits non-zero, so it gates a deploy.
 
+| Flag | Default | Description |
+|------|---------|-------------|
+| `-c, --config` | `rackctl.yaml` | Path to the config file. |
+| `--output` | `text` | `text`, or `json` for a machine-readable report on stdout, with the progress prose on stderr. |
+
 ## destroy
 
 Tears the platform down, running the landing-zone components in the **reverse** of
