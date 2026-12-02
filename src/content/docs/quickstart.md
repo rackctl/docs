@@ -12,9 +12,10 @@ You'll need:
 
 - An AWS account you can administer, reachable through an **AWS SSO (Identity Center) profile**.
 - An EC2 on-demand vCPU quota (`L-1216C47A`) of at least [`quotas.vcpu`](/configuration/#quotas),
-  `256` by default. A fresh account caps at about 32, and `rackctl apply` refuses to provision
-  below the target, so request the increase in the Service Quotas console first — AWS approval
-  ranges from minutes to hours.
+  `256` by default. A fresh account caps at about 32. With `quotas.autoRequest` on (the default),
+  `rackctl apply` files the increase and refuses to provision until AWS grants it, which takes
+  minutes to days — so on a fresh account the first apply stops there. Re-run it once the
+  increase is approved.
 - The [prerequisite tools](/install/#prerequisites) on your `PATH`.
 - A GitHub account with `gh` authenticated (`gh auth login`) — `rackctl` forks the `eks-gitops` catalog into your org.
 
@@ -49,7 +50,9 @@ one. It checks before spending anything, rather than failing an hour in.
 ## 1. Write a `rackctl.yaml`
 
 This is the whole platform as one declarative document. Start from the minimum and
-grow it — unset fields take [sensible dev defaults](/configuration/#defaults).
+grow it. `cloud.region` and `environment` are required; every other field you leave out
+takes a [default](/configuration/#defaults), and `plan`, `apply` and `check` list each one
+they filled.
 
 ```yaml title="rackctl.yaml"
 org:
@@ -84,7 +87,7 @@ The [configuration reference](/configuration/) documents every field. A fuller
 example lives in the repo at
 [`examples/rackctl.yaml`](https://github.com/rackctl/rackctl/blob/main/examples/rackctl.yaml).
 
-## 2. Dry-run
+## 2. Plan
 
 `rackctl plan` prints every phase and the commands a provision would run, and touches
 nothing in the cloud. It does make read-only AWS calls — that is how the destructive

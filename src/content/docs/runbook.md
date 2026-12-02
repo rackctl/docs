@@ -44,7 +44,8 @@ rackctl apply -c rackctl.yaml --tui
 
 `--tui` gives a live progress view. Let it run. The long poles are the cluster
 phase (EKS control plane creation) and addon convergence (ArgoCD reconciling the
-catalog). If it stalls in the cluster phase, check [quotas](/footguns/#3-quota-requests-are-filed-not-granted).
+catalog). A short vCPU quota stops `apply` before it spends anything — see
+[quotas](/footguns/#3-quota-requests-are-filed-not-granted).
 
 If a phase fails while this run is building the platform, the engine rolls back the
 completed phases and the failed one in reverse, except in the cases
@@ -97,10 +98,11 @@ rackctl destroy -c rackctl.yaml            # reverse teardown (confirms first)
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | `check` reports missing tools | A prerequisite isn't on `PATH` | [Install it](/install/#prerequisites) |
-| `aws identity unavailable` | SSO session expired | `aws sso login --profile <profile>` |
+| `aws identity`: cannot resolve AWS identity | SSO session expired | `aws sso login --profile <profile>` |
 | Preflight stops on account mismatch | `cloud.accountId` ≠ resolved account | Fix the id or switch profiles |
-| Preflight stops on `vcpu quota` | EC2 vCPU quota below `quotas.vcpu` (a fresh account caps at about 32) | Request the increase in Service Quotas and wait for approval, or lower `quotas.vcpu` |
-| Cluster phase hangs on capacity | Unapproved vCPU quota | Check Service Quotas; wait for the increase |
+| `apply` refuses on the vCPU quota (exit `9`) | EC2 vCPU quota below `quotas.vcpu` (a fresh account caps at about 32); `apply` filed the increase or found one open | Re-run `rackctl apply` once AWS grants it, or lower `quotas.vcpu` |
+| Preflight fails `vcpu quota` | The same, with `quotas.autoRequest: false` | Run the `aws service-quotas` command it prints, then re-run once AWS grants it |
+| Nodes sit Pending while phases report success | A short vCPU quota, reached past the gate with `--skip-preflight` | Check Service Quotas; wait for the increase |
 | Agent platform up but models missing | Bedrock family not enabled | Enable it in the Bedrock console for the region |
 | Invalid config before any work | A [validation rule](/configuration/#validation) failed | Read the error — all failures are listed at once |
 | Rollback itself fails | Stuck finalizer / dependency in use | Clear the blocker, then re-run or `rackctl destroy` |

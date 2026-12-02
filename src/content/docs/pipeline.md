@@ -28,11 +28,16 @@ and eks-agent-platform (operator). rackctl is the glue that automates
 ### 0 · Preflight
 
 Confirms the [required tools](/install/#prerequisites) are present, that your AWS
-identity resolves and matches `cloud.accountId`, and — when `quotas.autoRequest` is
-on — files a request to raise the EC2 vCPU quota (`L-1216C47A`) to `quotas.vcpu` if it
-is lower. The preflight gate in `rackctl apply` runs before this phase and refuses an
-account below that target, so on a fresh account request the increase yourself before
-the first apply.
+identity resolves and matches `cloud.accountId`, and reads the EC2 vCPU quota
+(`L-1216C47A`).
+
+A short quota is handled before this phase runs. With `quotas.autoRequest` on, `rackctl
+apply` files the increase to `quotas.vcpu` in a step of its own ahead of the preflight
+gate, or finds the request already open, and refuses to provision until AWS grants it. It
+files nothing unless the credentials match `cloud.accountId`. With `autoRequest` off, the
+gate refuses and prints the `aws service-quotas` command to file it yourself. This phase
+files the increase too when the quota is still short, which a run reaches only with
+`--skip-preflight`.
 
 ### 1 · Acquire
 
@@ -41,8 +46,10 @@ your org and clones the fork — that fork is the catalog ArgoCD reads — and c
 `portal` and `eks-fleet` when their layers are enabled. Everything lands under
 `~/.rackctl/<org>/`.
 
-It ends by asserting that every landing-zone component this config will apply has a live
-Terragrunt root in the tree it just cloned. That is the last moment before anything is
+It ends by asserting that every component this config will apply has a live Terragrunt
+root in the trees it just cloned — landing-zone, and eks-agent-platform when the agent
+platform is on — and, with the portal on, that every key of portal's datastore declaration
+maps onto tenant-substrate's variable. That is the last moment before anything is
 provisioned at which a missing root costs nothing.
 
 ### 2 · Identity
@@ -158,8 +165,9 @@ finds it was not, or expects a failure to be cleaned up and finds it standing.
 
 **When it does roll back**, it tears down the phases that already completed **and the
 phase that just failed**, in reverse order. Including the failing phase is deliberate: a
-phase that dies partway has usually already created resources, and rolling back only the
-ones that succeeded is what left seven IAM roles behind after a failed `cluster-addons`.
+phase that dies partway has usually already created resources — a `cluster-addons` apply
+that fails partway can leave IAM roles behind — and rolling back only the phases that
+succeeded would strand them.
 
 Seven phases implement a real teardown — `cluster`, `substrate`, `gitops`, `platform`,
 `fleet`, `portal` and `smoke`. `preflight`, `acquire` and `identity` are no-ops to roll
@@ -188,8 +196,8 @@ back, because they create nothing billable.
 In every one of those cases the run says so and leaves the platform up. Tearing a
 platform down is [`rackctl destroy`](/commands/#destroy) — an explicit, separate act.
 
-## Dry-run
+## Plan
 
 Under `rackctl plan`, every phase prints the commands it *would* run and
 changes nothing. Read the plan before you provision — see the
-[quickstart](/quickstart/#2-dry-run).
+[quickstart](/quickstart/#2-plan).

@@ -56,7 +56,9 @@ standing will not tear it down.
 
 The pre-spend half of [`check`](#check) runs first as a gate and refuses to spend when it
 fails. `--skip-preflight` is the only way past it. The platform-health half is not part of
-the gate — there is no platform to assert anything about yet.
+the gate — there is no platform to assert anything about yet. Ahead of the gate, with
+[`quotas.autoRequest`](/configuration/#quotas) on, `apply` files a short vCPU quota's
+increase and refuses until AWS grants it.
 
 ```sh
 rackctl apply [flags]

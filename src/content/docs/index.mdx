@@ -58,7 +58,7 @@ core 0→running path; 7–9 are opt-in layers you enable in `rackctl.yaml`.
 |---|-------|--------------|
 | 0 | Preflight | Tools, AWS identity, and service quotas |
 | 1 | Acquire | Clone + fork the platform repos |
-| 2 | Identity | AWS identity and the S3 Terraform state backend |
+| 2 | Identity | The versioned S3 Terraform state backend |
 | 3 | Cluster | Network and the EKS cluster |
 | 4 | Substrate | IAM, Pod Identity, buckets, monitoring, and the IRSA account-id writeback |
 | 5 | GitOps | The ArgoCD bootstrap and addon convergence |

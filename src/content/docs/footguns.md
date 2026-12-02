@@ -27,23 +27,26 @@ provision prod, or you'll strand yourself outside your own cluster.
 
 ## 3. Quota requests are filed, not granted
 
-`rackctl apply`'s preflight gate refuses to provision while the EC2 on-demand vCPU quota
-(`L-1216C47A`) is below `quotas.vcpu` (default `256`). A fresh account caps at about 32,
-so the first apply on the default target stops there. Request the increase in the
-Service Quotas console before you provision. AWS approval ranges from minutes to hours
-to a support conversation.
+A fresh account caps at about 32 on-demand vCPU (`L-1216C47A`), and a short quota does
+not fail fast: nodes sit Pending while every phase reports success. So `rackctl apply`
+settles the quota before it spends anything.
 
-`quotas.autoRequest: true` **files** the same increase from phase 0 — it can't approve it,
-and phase 0 runs after the gate, so on an account below the target it is reached only with
-`--skip-preflight`. A cluster provisioned before approval stalls on capacity.
+With `quotas.autoRequest` on (the default), `apply` **files** the increase to
+`quotas.vcpu` (default `256`), or finds the one already open, and refuses to provision
+until AWS grants it. It can file the request; it can't approve it. AWS approval ranges
+from minutes to days. The refusal names the request and its case id: re-run `rackctl
+apply` once it is approved, and use `rackctl check` meanwhile to clear every other gate.
+It files only when your credentials match `cloud.accountId`.
+
+With `quotas.autoRequest: false`, preflight refuses instead and prints the
+`aws service-quotas` command to file the increase yourself.
 
 ## 4. The account id must match your identity
 
-`cloud.accountId` must be 12 characters long — validation checks the length, nothing
-more — and must match the account your AWS profile actually resolves to. Both `rackctl
-check` and the preflight phase compare it against `sts get-caller-identity` and stop if
-they differ, which is the guard against provisioning into the wrong account. Run
-`aws sso login` for the right profile first.
+`cloud.accountId` must be a 12-digit account id, and must match the account your AWS
+profile actually resolves to. Both `rackctl check` and the preflight phase compare it
+against `sts get-caller-identity` and stop if they differ, which is the guard against
+provisioning into the wrong account. Run `aws sso login` for the right profile first.
 
 ## 5. Opt-in layers need their repos
 
@@ -77,8 +80,8 @@ and a failed optional phase look cleaned up when it is standing and billing.
 
 When it *does* roll back, it tears down every completed phase **and the phase that just
 failed**, in reverse. Including the failing phase is deliberate — a phase that dies partway
-has usually already created resources, and rolling back only the successes is what left
-seven IAM roles behind after a failed `cluster-addons`.
+has usually already created resources, such as the IAM roles of a `cluster-addons` apply
+that died partway, and rolling back only the successes would strand them.
 
 It does not roll back at all in four cases:
 
