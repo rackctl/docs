@@ -56,7 +56,9 @@ standing will not tear it down.
 
 The pre-spend half of [`check`](#check) runs first as a gate and refuses to spend when it
 fails. `--skip-preflight` is the only way past it. The platform-health half is not part of
-the gate — there is no platform to assert anything about yet.
+the gate — there is no platform to assert anything about yet. Ahead of the gate, with
+[`quotas.autoRequest`](/configuration/#quotas) on, `apply` files a short vCPU quota's
+increase and refuses until AWS grants it.
 
 ```sh
 rackctl apply [flags]
@@ -87,6 +89,11 @@ One command rather than two, because picking between them correctly required alr
 knowing whether a cluster exists — which the tool looks up.
 
 Read-only, and exits non-zero, so it gates a deploy.
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `-c, --config` | `rackctl.yaml` | Path to the config file. |
+| `--output` | `text` | `text`, or `json` for a machine-readable report on stdout, with the progress prose on stderr. |
 
 ## destroy
 

@@ -27,18 +27,26 @@ provision prod, or you'll strand yourself outside your own cluster.
 
 ## 3. Quota requests are filed, not granted
 
-`quotas.autoRequest: true` **files** increases (e.g. `L-1216C47A`, EC2 on-demand
-vCPU) — it can't approve them. AWS approval ranges from minutes to hours to a
-support conversation. If the cluster phase stalls on capacity, an unapproved quota
-is the usual cause. File early; check the Service Quotas console.
+A fresh account caps at about 32 on-demand vCPU (`L-1216C47A`), and a short quota does
+not fail fast: nodes sit Pending while every phase reports success. So `rackctl apply`
+settles the quota before it spends anything.
+
+With `quotas.autoRequest` on (the default), `apply` **files** the increase to
+`quotas.vcpu` (default `256`), or finds the one already open, and refuses to provision
+until AWS grants it. It can file the request; it can't approve it. AWS approval ranges
+from minutes to days. The refusal names the request, and its support case once AWS opens
+one: re-run `rackctl apply` once it is approved, and use `rackctl check` meanwhile to clear every other gate.
+It files only when your credentials match `cloud.accountId`.
+
+With `quotas.autoRequest: false`, preflight refuses instead and prints the
+`aws service-quotas` command to file the increase yourself.
 
 ## 4. The account id must match your identity
 
-`cloud.accountId` must be 12 characters long — validation checks the length, nothing
-more — and must match the account your AWS profile actually resolves to. Both `rackctl
-check` and the preflight phase compare it against `sts get-caller-identity` and stop if
-they differ, which is the guard against provisioning into the wrong account. Run
-`aws sso login` for the right profile first.
+`cloud.accountId` must be a 12-digit account id, and must match the account your AWS
+profile actually resolves to. Both `rackctl check` and the preflight phase compare it
+against `sts get-caller-identity` and stop if they differ, which is the guard against
+provisioning into the wrong account. Run `aws sso login` for the right profile first.
 
 ## 5. Opt-in layers need their repos
 
@@ -72,8 +80,8 @@ and a failed optional phase look cleaned up when it is standing and billing.
 
 When it *does* roll back, it tears down every completed phase **and the phase that just
 failed**, in reverse. Including the failing phase is deliberate — a phase that dies partway
-has usually already created resources, and rolling back only the successes is what left
-seven IAM roles behind after a failed `cluster-addons`.
+has usually already created resources, such as the IAM roles of a `cluster-addons` apply
+that died partway, and rolling back only the successes would strand them.
 
 It does not roll back at all in four cases:
 

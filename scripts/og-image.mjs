@@ -121,7 +121,7 @@ h1{font-size:122px;font-weight:700;letter-spacing:-.045em;line-height:1;color:#f
     </div>
     <h1>rackctl</h1>
     <div class="rule"></div>
-    <p class="tagline">An empty AWS account to a running, self-reconciling nanohype platform.</p>
+    <p class="tagline">An AWS account to a running, self-reconciling nanohype platform.</p>
   </div>
   <div class="foot">
     <div class="term"><span class="led"></span><span><span class="prompt">$</span> curl -fsSL rackctl.sh/install | sh</span></div>

@@ -10,7 +10,9 @@ eks-agent-platform tenant chart.
 
 Load it with `-c/--config` (default: `rackctl.yaml` in the working directory).
 Unset fields are filled from [defaults](#defaults), then the whole document is
-[validated](#validation) before any phase runs.
+[validated](#validation) before any phase runs. `plan`, `apply` and `check` list every
+value they filled under their title, and `check --output json` carries the same list as
+`defaulted`.
 
 ## `org`
 
@@ -29,9 +31,9 @@ The target account. **AWS only in v1.**
 
 | Field | Type | Required | Notes |
 |-------|------|----------|-------|
-| `cloud.provider` | `aws` | yes | Must be `aws`. `azure` is reserved — no `aks-gitops` catalog exists yet. |
+| `cloud.provider` | `aws` | yes | Must be `aws`. `azure` is reserved; there is no `aks-gitops` catalog for it to drive. |
 | `cloud.accountId` | string | **yes** | 12-digit AWS account id. |
-| `cloud.region` | string | yes | e.g. `us-west-2`. Defaults to `us-west-2`. |
+| `cloud.region` | string | **yes** | e.g. `us-west-2`. No default — name a region your organization's SCPs allow. |
 | `cloud.profile` | string | **yes** | AWS SSO (Identity Center) profile name. |
 | `cloud.assumeRole.roleArn` | string | conditional | The role rackctl assumes before it touches the cloud. Required when the `assumeRole` block is present. It composes with `profile` rather than replacing it — the profile is the *source* identity, this is what that identity assumes. |
 | `cloud.assumeRole.externalId` | string | no | Presented as `sts:ExternalId`, for the cross-account trust policies that follow the confused-deputy guidance. |
@@ -47,12 +49,12 @@ a human, there is no identity to scope permissions to, and nothing to hand to CI
 
 ## `environment`
 
-`development` · `staging` · `production`. Selects the eks-gitops overlay and default
-sizing. Defaults to `development`.
+`development` · `staging` · `production`. **Required**, with no default. Selects the
+eks-gitops overlay, the node sizing and the endpoint posture.
 
 :::caution
-`production` requires `cluster.endpointPublicAccess: false` — a public API server
-in prod fails validation. See [footguns](/footguns/).
+`production` refuses `cluster.endpointPublicAccess: true` — a public API server in prod
+fails validation. Omitted, the endpoint is private. See [footguns](/footguns/).
 :::
 
 ## `cluster`
@@ -63,8 +65,8 @@ The EKS cluster and its network.
 |-------|------|---------|-------|
 | `cluster.name` | string | **required** | Cluster base. The EKS cluster is `<environment>-<name>`. A lowercase RFC-1123 label of at most 12 characters, unique per account+region+environment, and it must not equal the environment. The 12 is not arbitrary: the derived name feeds cluster-scoped S3 and IAM names, and the tightest of them fits inside S3's 63-character limit only at that length. |
 | `cluster.version` | string | `"1.36"` | EKS version, major.minor only — no patch component, no leading `v`. Quote it. Matches landing-zone's own default. |
-| `cluster.endpointPublicAccess` | bool | `false` when omitted | Must be `false` for production (needs bastion/VPN). A bool has no unset state, so an omitted key is `false` — write `true` explicitly to get a public endpoint. |
-| `cluster.endpointAllowlist` | []string | `[]` | CIDRs allowed to reach a public API endpoint. Empty + public ⇒ rackctl auto-detects this host's egress IP as `<ip>/32`, never `0.0.0.0/0`. |
+| `cluster.endpointPublicAccess` | bool | `true` in `development`, `false` in `staging` and `production` | An omitted key follows the environment: public in development, where the kubectl and helm phases run from your host, and private elsewhere. Production refuses an explicit `true` (it needs a bastion or VPN). |
+| `cluster.endpointAllowlist` | []string | `[]` | CIDRs allowed to reach a public API endpoint. Empty + public ⇒ the first apply detects this host's egress IP as `<ip>/32`, never `0.0.0.0/0`, and a re-apply keeps the cluster's live allow-list. An explicit list always wins. |
 | `cluster.systemNodes.instanceTypes` | []string | `[m7g.xlarge, m6g.xlarge]` | System node group instance types. Matches landing-zone's own default, so writing exactly this value injects nothing — see the note below. |
 | `cluster.systemNodes.minSize` | int | `2` | |
 | `cluster.systemNodes.maxSize` | int | `6` | |
@@ -127,18 +129,13 @@ Service quota handling, run before provisioning.
 
 | Field | Type | Default | Notes |
 |-------|------|---------|-------|
-| `quotas.autoRequest` | bool | `true` | File quota increases (e.g. `L-1216C47A`, EC2 vCPU) before provisioning. To turn it **off** you must also set `quotas.vcpu` — see below. |
-| `quotas.vcpu` | int | `256` | Target on-demand vCPU quota. |
-
-:::caution[`quotas` is the one block replaced wholesale]
-Every other sub-struct is defaulted field by field. `quotas` is not: when `quotas.vcpu` is
-0 the whole block is replaced by its defaults, so a config writing `autoRequest: false`
-and no `vcpu` has `autoRequest` forced back to `true`. Set both, or neither.
-:::
+| `quotas.autoRequest` | bool | `true` | Let `rackctl apply` file the EC2 vCPU quota increase (`L-1216C47A`) when the quota is below `quotas.vcpu`. It files in a step of its own before the preflight gate, only once the credentials match `cloud.accountId`, then refuses to provision until AWS grants it. Off, the gate refuses and prints the command to file it yourself. |
+| `quotas.vcpu` | int | `256` | Target on-demand vCPU quota. The preflight gate in `rackctl apply` refuses to provision below it. |
 
 :::note
-`autoRequest` **files** the request; AWS approval isn't instant. Provision may
-stall until a quota is granted. See [footguns](/footguns/).
+A fresh account caps at about 32 vCPU, so on the default target the first `rackctl apply`
+files the increase and stops until AWS grants it; approval isn't instant. See
+[footguns](/footguns/#3-quota-requests-are-filed-not-granted).
 :::
 
 ## `observability`
@@ -179,9 +176,9 @@ Optional cluster addons synced through the GitOps catalog.
 | `addons.druid` | bool | `false` | Per-tenant analytics substrate — Aurora Serverless, optionally MSK. Real money; its live leaf carries its own tenant sizing map. |
 
 :::caution[`addons.accelerators` is retired]
-The GPU path has been removed: the accelerators ApplicationSet, the `accelerator-pools`
-component and its live roots, and the cluster label they were selected by. The model path is
-Bedrock — see [`agentPlatform`](#agentplatform).
+There is no GPU path: no accelerators ApplicationSet, no `accelerator-pools` component or
+live roots, and no cluster label for one to select on. The model path is Bedrock — see
+[`agentPlatform`](#agentplatform).
 
 A config still carrying `addons.accelerators` is **refused at load**, not ignored. rackctl's
 YAML decoder drops keys it does not recognise, so silently accepting a retired one would let a
@@ -207,13 +204,12 @@ The nanohype agent platform layer.
 | `agentPlatform.bedrockModelFamilies` | []string | `[anthropic, amazon-nova]` | Bedrock families to enable. Mapped onto IAM resource globs (`anthropic` → `anthropic.*`, `amazon-nova` → `amazon.nova-*`); an unknown family gets a trailing `.*` so a typo is still a scoped grant rather than a silent `Resource: "*"`. |
 | `agentPlatform.modelImport` | bool | `false` | Applies landing-zone's `model-import` component: the S3 staging bucket, the IAM role Bedrock assumes during a `CreateModelImportJob`, and two SSM discovery parameters. It imports **no** model — that is a deliberate out-of-band act. Requires `agentPlatform.enable`, and a `cloud.region` of `us-west-2`, `us-east-1`, `us-east-2` or `eu-central-1`. |
 | `agentPlatform.costPipeline` | bool | `true` | Applies the `cost-pipeline` and `cost-access` roots — per-tenant spend attribution, which every `BudgetPolicy` is measured on. An omitted field means on; defaulting it off would ship a budget control measuring nothing. It needs `/platform/org/cost/cur-export-{bucket,prefix,name}` in SSM, written by landing-zone's org-cost root in the management account, and preflight asserts them before a dollar is spent. |
-| `agentPlatform.compliance.soc2` | bool | `false` when omitted | Set it explicitly. |
+| `agentPlatform.compliance.soc2` | bool | `true` | An omitted key means on. |
 | `agentPlatform.compliance.hipaa` | bool | `false` | |
 
-:::note[`compliance` is not defaulted]
-Unlike the fields above it, the `compliance` block is never filled in. An omitted block
-leaves both flags `false`, and that is what the first-tenant smoke test passes through to
-`charts/tenant`. If you want SOC 2 on the tenants this install vends, write it.
+:::note[What `compliance` reaches]
+rackctl reads both flags in one place: the first-tenant smoke test passes them to
+`charts/tenant` as `platform.compliance.soc2` and `platform.compliance.hipaa`.
 :::
 
 ## `controlPlane`
@@ -262,18 +258,18 @@ stops the run rather than falling back to the default branch.
 
 When a field is unset, rackctl fills it before validation:
 
-- `cloud.provider` → `aws`, `cloud.region` → `us-west-2`
-- `environment` → `development`
+- `cloud.provider` → `aws`
 - `cluster.version` → `1.36`; system nodes → `[m7g.xlarge, m6g.xlarge]` × (2/6/2); network → `create` mode, `10.0.0.0/16`, 1 NAT gateway
-- `quotas` → `autoRequest: true`, `vcpu: 256`
+- `cluster.endpointPublicAccess` → `true` in `development`, `false` in `staging` and `production`
+- `quotas.autoRequest` → `true`, `quotas.vcpu` → `256`
 - `observability.tier` → `full`
-- `agentPlatform` → enabled, `[anthropic, amazon-nova]`, `costPipeline` on
+- `agentPlatform` → enabled; when enabled, `[anthropic, amazon-nova]`, `costPipeline` on and `compliance.soc2` on
 - `org.gitops.eksGitopsRepo` → `github.com/<org.name>/eks-gitops` when your org name is set
 
-Three things are **not** filled in, because a bool has no unset state and the defaulting
-never reaches them: `cluster.endpointPublicAccess`, `agentPlatform.compliance.soc2` and
-`agentPlatform.compliance.hipaa`. An omitted key is `false`. And `quotas` is replaced as a
-whole block rather than field by field — see the caution above it.
+Every block is defaulted field by field, so setting one field never resets its siblings.
+
+`cloud.region` and `environment` are **never** filled in: both are required, and validation
+names whichever is missing. `agentPlatform.compliance.hipaa` stays off unless you set it.
 
 ## Validation
 
@@ -284,11 +280,11 @@ work. The rules:
 - `cloud.provider` must be `aws`.
 - `cloud.accountId` must be exactly 12 digits.
 - `cloud.region` and `cloud.profile` are required.
-- `environment` must be `development`, `staging`, or `production`.
+- `environment` is required and must be `development`, `staging`, or `production`.
 - `production` must not have `cluster.endpointPublicAccess: true`.
 - `controlPlane.eksFleet` requires `org.gitops.clustersRepo`.
 - `controlPlane.portal` requires `org.gitops.tenantsRepo`.
-- `cluster.name` must be a lowercase RFC-1123 label of at most 12 characters, and must not equal the environment.
+- `cluster.name` is required, must be a lowercase RFC-1123 label of at most 12 characters, and must not equal the environment.
 - `cluster.version` must be Kubernetes major.minor — no patch component, no leading `v`.
 - System node sizes must hold `1 ≤ minSize ≤ desiredSize ≤ maxSize`, and `instanceTypes` must not be empty.
 - Every `cluster.endpointAllowlist` entry must parse as a CIDR block — checked whether or not the endpoint is public, because an allow-list that is wrong is wrong while it is unused.
@@ -297,9 +293,11 @@ work. The rules:
 - `ipamPoolId` is mutually exclusive with a non-default `vpcCidr`, and requires `ipamNetmaskLength` between 16 and 20. Without a pool, `ipamNetmaskLength` must be 0.
 - `transitGatewayId` requires `ipamPoolId`; `centralizedEgress` requires `transitGatewayId`.
 - `observability.tier` must be `full` or `floor`.
+- No `agentPlatform.bedrockModelFamilies` entry may be empty, consist only of `*` and `.`, or contain a comma, a brace or whitespace.
 - `agentPlatform.modelImport` requires `agentPlatform.enable`, and a `cloud.region` of `us-west-2`, `us-east-1`, `us-east-2` or `eu-central-1`.
 - `cloud.assumeRole`, when present, requires a well-formed `roleArn`; `durationSeconds` must be 900–43200 and `sessionName` 2–64 characters of `[a-zA-Z0-9=,.@-]`.
 - `controlPlane.fleetHubRoleArn`, when set, must be an IAM role ARN.
+- A `firstTenant` block requires `name` and `tenant`, each a lowercase DNS label, and `monthlyBudgetUsd` must not be negative.
 
 Most of these mirror a validation landing-zone makes at plan time. Making them here too is
 the difference between failing in a second and failing minutes into a `tofu` run with a
