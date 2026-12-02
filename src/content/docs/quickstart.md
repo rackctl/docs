@@ -1,9 +1,9 @@
 ---
 title: Quickstart
-description: From an empty AWS account to a running nanohype platform — write a rackctl.yaml, dry-run, then apply.
+description: From an AWS account to a running nanohype platform — write a rackctl.yaml, plan, then apply.
 ---
 
-This takes you from an empty AWS account to a running platform. Budget roughly
+This takes you from an AWS account to a running platform. Budget roughly
 **45 minutes** of mostly-unattended provisioning for the first apply.
 
 ## Before you start
@@ -11,8 +11,12 @@ This takes you from an empty AWS account to a running platform. Budget roughly
 You'll need:
 
 - An AWS account you can administer, reachable through an **AWS SSO (Identity Center) profile**.
+- An EC2 on-demand vCPU quota (`L-1216C47A`) of at least [`quotas.vcpu`](/configuration/#quotas),
+  `256` by default. A fresh account caps at about 32, and `rackctl apply` refuses to provision
+  below the target, so request the increase in the Service Quotas console first — AWS approval
+  ranges from minutes to hours.
 - The [prerequisite tools](/install/#prerequisites) on your `PATH`.
-- A GitHub account with `gh` authenticated (`gh auth login`) — `rackctl` forks the platform repos into your org.
+- A GitHub account with `gh` authenticated (`gh auth login`) — `rackctl` forks the `eks-gitops` catalog into your org.
 
   `gh auth login` is enough on its own. If you set `org.gitops.tenantsRepo` (which
   `controlPlane.portal` requires), `rackctl` also registers a read-only deploy key on that
@@ -59,7 +63,10 @@ cloud:
   region: us-west-2
   profile: workload-dev          # AWS SSO profile
 
-environment: dev
+environment: development
+
+cluster:
+  name: platform                 # required; the EKS cluster is <environment>-<name>
 
 agentPlatform:
   enable: true
@@ -90,10 +97,11 @@ rackctl plan -c rackctl.yaml
 Read the plan. This is your chance to catch a wrong account id, region, or profile
 before anything is created.
 
-Want to watch it as a live progress view instead of a scrolling log?
+Want to watch it as a live progress view instead of a scrolling log? `plan` and `apply`
+both take `--tui`:
 
 ```sh
-rackctl apply -c rackctl.yaml --tui
+rackctl plan -c rackctl.yaml --tui
 ```
 
 ## 3. Apply
@@ -104,9 +112,10 @@ When the plan looks right, provision for real:
 rackctl apply -c rackctl.yaml
 ```
 
-`rackctl` walks the [pipeline](/pipeline/) in order. If a phase fails, it rolls the
-completed phases back in reverse — unless you pass `--no-clean-on-failure` to leave
-resources in place for debugging.
+`rackctl` walks the [pipeline](/pipeline/) in order. If a phase fails while this run is
+building the platform, it rolls back the completed phases and the failed one in reverse.
+[Rollback](/pipeline/#rollback) lists the cases that leave the platform standing instead,
+including `--no-clean-on-failure`, which keeps resources in place for debugging.
 
 ## 4. Confirm
 

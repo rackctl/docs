@@ -1,14 +1,14 @@
 ---
 title: rackctl
-description: The day-0 installer for a nanohype platform — empty AWS account to a running, self-reconciling platform in one command.
+description: The day-0 installer for a nanohype platform — an AWS account to a running, self-reconciling platform in one command.
 template: splash
 hero:
-  tagline: One command takes an empty AWS account to a running, self-reconciling nanohype platform — then hands off to the portal for day-2.
+  tagline: One command takes an AWS account to a running, self-reconciling nanohype platform — then hands off to the portal for day-2.
 ---
 
 import { Card, CardGrid, Code } from '@astrojs/starlight/components';
 
-`rackctl` is the OSS bootstrapper for [nanohype](https://github.com/rackctl) — the
+`rackctl` is the OSS bootstrapper for [nanohype](https://github.com/nanohype) — the
 agent-native platform. It automates the entire `first-deploy-aws` runbook: cloud
 substrate, EKS cluster, GitOps, controllers, and the operator portal, provisioned
 from zero and left reconciling on its own.
@@ -20,15 +20,15 @@ rackctl plan -c rackctl.yaml
 # provision for real
 rackctl apply -c rackctl.yaml`}
   lang="sh"
-  title="from empty account to running platform"
+  title="plan, then apply"
 />
 
 ## What it does
 
 <CardGrid>
   <Card title="Full provision" icon="rocket">
-    Cloud, cluster, IAM, GitOps, CRDs, operator, and optional portal — all from an
-    empty AWS account. It builds the whole stack rather than attaching to one, though
+    Cloud, cluster, IAM, GitOps, CRDs, operator, and optional portal — all built in
+    your own AWS account. It builds the whole stack rather than attaching to one, though
     it will join a VPC someone else owns via `cluster.network.mode: adopt`.
   </Card>
   <Card title="The verb is the intent" icon="approve-check">
@@ -89,4 +89,4 @@ See [the pipeline](/pipeline/) for the full detail, or jump to the
 
 ---
 
-Built on [nanohype](https://github.com/rackctl). Apache-2.0.
+Built on [nanohype](https://github.com/nanohype). Apache-2.0.

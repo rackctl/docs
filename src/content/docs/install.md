@@ -35,7 +35,7 @@ Requires Go 1.26 or newer.
 ```sh
 git clone https://github.com/rackctl/rackctl
 cd rackctl
-make build          # -> ./dist/rackctl
+make build          # -> ./rackctl
 # or install onto your PATH:
 go install github.com/rackctl/rackctl@latest
 ```
@@ -56,10 +56,10 @@ bundle them. Install these and make sure they're on your `PATH`:
 | `tofu` | OpenTofu — provisions the AWS substrate |
 | `terragrunt` | Wraps the landing-zone Terragrunt components |
 | `kubectl` | Talks to the EKS cluster |
-| `helm` | Installs the operator and addon charts |
+| `helm` | Installs the opt-in layers' charts (Crossplane, the portal, the first tenant) |
 | `aws` | AWS CLI — identity, quotas, and API calls |
 | `git` | Clones and manages the platform repos |
-| `gh` | GitHub CLI — forks the org repos |
+| `gh` | GitHub CLI — forks the `eks-gitops` catalog into your org |
 
 Run [`rackctl check`](/commands/#check) to confirm they're all present and that
 your AWS identity resolves before you provision anything.

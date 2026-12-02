@@ -27,10 +27,15 @@ provision prod, or you'll strand yourself outside your own cluster.
 
 ## 3. Quota requests are filed, not granted
 
-`quotas.autoRequest: true` **files** increases (e.g. `L-1216C47A`, EC2 on-demand
-vCPU) — it can't approve them. AWS approval ranges from minutes to hours to a
-support conversation. If the cluster phase stalls on capacity, an unapproved quota
-is the usual cause. File early; check the Service Quotas console.
+`rackctl apply`'s preflight gate refuses to provision while the EC2 on-demand vCPU quota
+(`L-1216C47A`) is below `quotas.vcpu` (default `256`). A fresh account caps at about 32,
+so the first apply on the default target stops there. Request the increase in the
+Service Quotas console before you provision. AWS approval ranges from minutes to hours
+to a support conversation.
+
+`quotas.autoRequest: true` **files** the same increase from phase 0 — it can't approve it,
+and phase 0 runs after the gate, so on an account below the target it is reached only with
+`--skip-preflight`. A cluster provisioned before approval stalls on capacity.
 
 ## 4. The account id must match your identity
 

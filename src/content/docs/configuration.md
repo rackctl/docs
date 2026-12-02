@@ -127,8 +127,8 @@ Service quota handling, run before provisioning.
 
 | Field | Type | Default | Notes |
 |-------|------|---------|-------|
-| `quotas.autoRequest` | bool | `true` | File quota increases (e.g. `L-1216C47A`, EC2 vCPU) before provisioning. To turn it **off** you must also set `quotas.vcpu` — see below. |
-| `quotas.vcpu` | int | `256` | Target on-demand vCPU quota. |
+| `quotas.autoRequest` | bool | `true` | File the EC2 vCPU quota increase (`L-1216C47A`) from phase 0. Phase 0 runs after the preflight gate, so on an account below `quotas.vcpu` this is reached only with `--skip-preflight`. To turn it **off** you must also set `quotas.vcpu` — see below. |
+| `quotas.vcpu` | int | `256` | Target on-demand vCPU quota. The preflight gate in `rackctl apply` refuses to provision below it. |
 
 :::caution[`quotas` is the one block replaced wholesale]
 Every other sub-struct is defaulted field by field. `quotas` is not: when `quotas.vcpu` is
@@ -137,8 +137,9 @@ and no `vcpu` has `autoRequest` forced back to `true`. Set both, or neither.
 :::
 
 :::note
-`autoRequest` **files** the request; AWS approval isn't instant. Provision may
-stall until a quota is granted. See [footguns](/footguns/).
+A fresh account caps at about 32 vCPU, so on the default target the first `rackctl apply`
+stops at preflight. Request the increase in the Service Quotas console before you
+provision; AWS approval isn't instant. See [footguns](/footguns/).
 :::
 
 ## `observability`

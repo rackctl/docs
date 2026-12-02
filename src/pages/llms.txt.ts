@@ -27,14 +27,15 @@ export const GET: APIRoute = async ({ site }) => {
   const lines: string[] = [
     "# rackctl",
     "",
-    "> The day-0 installer for a nanohype platform — one command takes an empty",
-    "> AWS account to a running, self-reconciling platform, then hands off to the",
+    "> The day-0 installer for a nanohype platform — one command takes an AWS",
+    "> account to a running, self-reconciling platform, then hands off to the",
     "> operator portal for day-2.",
     "",
     "rackctl is a thin orchestration engine over `tofu`, `terragrunt`, `kubectl`,",
     "`helm`, `aws`, `git` and `gh`. It drives the real nanohype repos rather than",
-    "reimplementing them. Every `init` is a dry-run plan until `--apply` is passed,",
-    "and a phase that fails rolls back in reverse.",
+    "reimplementing them. `rackctl plan` prints every command a provision would run",
+    "and creates nothing; `rackctl apply` provisions. A phase that fails while the",
+    "run is building the platform rolls back in reverse.",
   ];
 
   for (const group of sidebar) {

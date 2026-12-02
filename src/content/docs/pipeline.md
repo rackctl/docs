@@ -29,7 +29,10 @@ and eks-agent-platform (operator). rackctl is the glue that automates
 
 Confirms the [required tools](/install/#prerequisites) are present, that your AWS
 identity resolves and matches `cloud.accountId`, and — when `quotas.autoRequest` is
-on — files any needed service quota increases before anything is provisioned.
+on — files a request to raise the EC2 vCPU quota (`L-1216C47A`) to `quotas.vcpu` if it
+is lower. The preflight gate in `rackctl apply` runs before this phase and refuses an
+account below that target, so on a fresh account request the increase yourself before
+the first apply.
 
 ### 1 · Acquire
 
@@ -61,10 +64,12 @@ it: `secrets`, then the gated `agent-iam`, `managed-monitoring`, `observability`
 IAM, Pod Identity associations, S3 buckets, KMS, the AMP/AMG workspaces and their SSM
 parameters.
 
-It then performs the **IRSA account-id writeback** — stamping this account's id into the
-`eks-gitops` fork and pushing, so the catalog ArgoCD clones in the next phase is already
-correct. Doing it here rather than after ArgoCD is what means there is nothing to
-self-heal.
+It then performs the **IRSA account-id writeback** — replacing any `000000000000`
+placeholder in the fork's addon values files with this account's id and pushing, so the
+catalog ArgoCD clones in the next phase is already correct. The upstream catalog carries
+no placeholder, because its addons bind IAM roles through Pod Identity, so against an
+unmodified fork there is nothing to replace. Doing it here rather than after ArgoCD is
+what means there is nothing to self-heal.
 
 The phase boundary between this and the next one *is* the dependency. `cluster-addons`
 creates the Pod Identity associations, and EKS injects Pod Identity at pod **admission** —
