@@ -34,8 +34,8 @@ settles the quota before it spends anything.
 With `quotas.autoRequest` on (the default), `apply` **files** the increase to
 `quotas.vcpu` (default `256`), or finds the one already open, and refuses to provision
 until AWS grants it. It can file the request; it can't approve it. AWS approval ranges
-from minutes to days. The refusal names the request and its case id: re-run `rackctl
-apply` once it is approved, and use `rackctl check` meanwhile to clear every other gate.
+from minutes to days. The refusal names the request, and its support case once AWS opens
+one: re-run `rackctl apply` once it is approved, and use `rackctl check` meanwhile to clear every other gate.
 It files only when your credentials match `cloud.accountId`.
 
 With `quotas.autoRequest: false`, preflight refuses instead and prints the
