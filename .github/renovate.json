@@ -30,6 +30,14 @@
       "description": "Biome is pinned to an exact version: the lockfile, not a range, is what makes CI's lint gate reproducible. Renovate still moves that pin, visibly and on its own.",
       "matchPackageNames": ["@biomejs/biome"],
       "rangeStrategy": "pin"
+    },
+    {
+      "description": [
+        "HOLD on Biome 2.6+. Biome 2.6 added Markdown formatting, and through 2.6.11 it rewrites YAML frontmatter as if it were Markdown: nested keys lose their indentation (sidebar.hidden becomes a top-level `hidden`), list items move under the wrong parent, and blank lines are inserted. `pnpm format` would break every content page, and lint fails on all of them.",
+        "LIFT CONDITION: a Biome release whose Markdown formatter keeps nested YAML frontmatter intact. The biome-hold workflow (scripts/check-biome-hold.mjs) formats scripts/fixtures/biome-frontmatter.md with the latest published Biome every week and fails once the frontmatter survives. When it fails, delete this rule and let Renovate open the upgrade."
+      ],
+      "matchPackageNames": ["@biomejs/biome"],
+      "allowedVersions": "<2.6"
     }
   ]
 }
