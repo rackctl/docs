@@ -3,19 +3,20 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex, follow" />
     <title>Something went wrong · rackctl</title>
     <link rel="stylesheet" href="/error.css" />
   </head>
   <body>
-    <main>
-      <p class="eyebrow">rackctl</p>
-      <div class="code" data-status="500" aria-hidden="true">500</div>
-      <h1>Something went wrong</h1>
-      <p>An unexpected error occurred on our end. Give it a moment, then try again.</p>
-      <div class="actions">
-        <a class="button" href="https://docs.rackctl.sh">Back to home</a>
-      </div>
+    <main data-status="500">
+      <p class="brand">rackctl</p>
+      <h1 class="title">
+        <span class="code">500</span>
+        <span class="phrase">Something went wrong</span>
+      </h1>
+      <p class="message">This is on our end. Try again shortly.</p>
+      <a class="home" href="https://docs.rackctl.sh">Back to home</a>
     </main>
   </body>
 </html>

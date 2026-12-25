@@ -35,7 +35,46 @@
   --font-display: var(--font-display-face, Georgia, "Times New Roman", serif);
   --font-mono: var(--font-mono-face, ui-monospace, SFMono-Regular, Menlo, monospace);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
   --duration-slow: 260ms;
+
+  /* The type ramp, each step with the leading it was drawn against. Every size on this
+     page names one of these, so nothing sets a size without also setting its measure —
+     the omission a consumer had to patch by hand when the base left h1 inheriting a
+     paragraph's 1.5. */
+  --text-xs: 0.6875rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-display: 3.75rem;
+  --text-display--line-height: 1;
+
+  /* One spacing unit, derived rather than invented, and every gap a whole multiple of
+     it written as calc() so the arithmetic stays visible in the generated file. */
+  --step: calc(var(--text-xs--line-height) / 2);
+
+  /* A hairline that reads on the page ground. --border is drawn for adjacency — an edge
+     with a fill on one side — and measures under 1.2:1 against --background on every
+     ground, so it cannot carry structure on its own. Declared twice: an engine without
+     color-mix keeps the flat value and draws a heavier hairline, where a single
+     declaration would invalidate and fall back to currentColor — a bar, not a rule. */
+  --rule: var(--dim);
+  --rule: color-mix(in srgb, var(--dim) 70%, transparent);
+
+  /* The inset a bottom-anchored block clears. One ground places the way home against the
+     block-end edge, which on a phone is where the home indicator sits. */
+  --safe-block-end: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -83,98 +122,209 @@ html {
 
 body {
   margin: 0;
+  /* min-height, never height: copy longer than this package ships grows the page rather
+     than being cut off the edge a ground is aligned to. */
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
-  place-items: center;
-  padding: 2rem 1.5rem;
+  padding-inline: calc(var(--step) * 3);
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.5;
-  letter-spacing: -0.006em;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+}
+
+/* Grid on both, so a ground can place a top-level element without the renderer emitting
+   a per-ground hook. The markup is one document for all three. */
+main {
+  container-type: inline-size;
+  display: grid;
+  overflow-wrap: break-word;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+/* The way home, and the only place any of the three sheets spends its accent. It is spent
+   on the underline rather than on the label's ink: --primary against --background falls
+   under 4.5:1 in six of the eighteen light pairings, while --primary-on-tint clears it in
+   all thirty-six. One accent declaration in one shared rule, so a ground's composition
+   cannot move the accent onto a role where it stops clearing the floor.
+
+   Every colour contrast.test.ts reads is declared here or in a ground block, never
+   inherited: the gate resolves a role by finding a color declaration inside a
+   block, so a rule that inherits the right value passes on screen and throws in the gate.
+
+   The tap floor is padding around the label's own line box, so the target is a
+   consequence of the type rather than a height set beside it; viewport-fit.test.ts
+   measures what it actually renders. */
+.home {
+  display: inline-flex;
+  align-items: center;
+  padding-block: calc(var(--step) * 1.5);
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-color: var(--primary-on-tint);
+}
+
+.home:hover,
+.home:active {
+  text-decoration-color: var(--foreground);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: var(--radius);
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--foreground);
+}
+
+@media (forced-colors: active) {
+  .home {
+    text-decoration-color: LinkText;
+  }
+}
+
+/* ── slate · Machine label ─────────────────────────────────────────────────────
+   A plate on the left rail. The block is set against the start edge under a hairline
+   bracket running its full height, and sits at the foot of the frame where a console
+   keeps its status line. The status hangs in a fixed gutter to the left of the axis every
+   other line aligns to, so the figure is an identifier in the margin rather than a
+   heading.
+
+   Nothing here is large. Rank is carried by position and by which face an element is
+   given: sans holds the identifiers — wordmark, status, the label on the way home — mono
+   sets the phrase, which is a machine string, and the display face takes the sentence at
+   --text-lg, the only element drawn to be read at length. The message outranks the
+   heading in reading comfort, which is the order an operator surface wants, and it is why
+   the page can be flat in scale and still have rank: three faces doing three jobs
+   separate what scale would otherwise have to.
+
+   The gutter is a measure, not a content column. It is sized for a four-digit status, and
+   a longer code wraps inside it rather than moving the axis. The column gap is derived
+   from the gutter and the indent, so the figure's column and the text axis cannot drift
+   apart.
+
+   No motion, and nothing here is sized in a viewport or container unit except the two
+   body paddings — so the fit does not depend on the figure at all. */
+
+body {
+  align-items: end;
+  justify-items: start;
+  padding-block-start: min(calc(var(--step) * 6), 6svh);
+  padding-block-end: calc(var(--step) * 10 + var(--safe-block-end));
+}
+
+/* Inset once there is room, so the bracket reads as the plate's own edge rather than as
+   a line drawn down the side of the window. */
+@media (min-width: 48rem) {
+  body {
+    padding-inline-start: calc(var(--step) * 8);
+  }
 }
 
 main {
-  width: 100%;
-  max-width: 30rem;
-  text-align: center;
-  animation: rise var(--duration-slow) var(--ease-out) both;
+  --gutter: calc(var(--step) * 5);
+  --indent: calc(var(--step) * 7);
+  width: min(100%, 44rem);
+  border-inline-start: 1px solid var(--rule);
+  padding-inline-start: calc(var(--step) * 2);
 }
 
-.code {
-  font-family: var(--font-display);
-  font-size: clamp(4.5rem, 18vw, 7rem);
-  line-height: 1;
-  font-weight: 600;
-  letter-spacing: -0.04em;
-  background: var(--gradient-brand);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: var(--primary);
-  -webkit-text-fill-color: transparent;
+@media (min-width: 30rem) {
+  main {
+    --gutter: calc(var(--step) * 7);
+    --indent: calc(var(--step) * 9);
+  }
 }
 
-.eyebrow {
-  margin: 0 0 1.25rem;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
+.brand {
+  margin-inline-start: var(--indent);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--dim);
 }
 
-h1 {
-  margin: 1rem 0 0.5rem;
-  font-size: 1.375rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+/* The gap is the difference between the two, so the figure's column and the axis every
+   other line is margined to resolve from one pair of numbers. Baseline alignment is what
+   makes the small figure hang from the phrase's first line rather than float beside it. */
+.title {
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+  column-gap: calc(var(--indent) - var(--gutter));
+  align-items: baseline;
+  margin-block-start: calc(var(--step) * 2);
   color: var(--foreground);
 }
 
-p {
-  margin: 0 auto;
-  max-width: 24rem;
+/* Right-ranged, so the figures end on the edge the text axis starts from. The end margin
+   negates the tracking, which would otherwise hold the last figure off it. */
+.code {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  letter-spacing: 0.06em;
+  margin-inline-end: -0.06em;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+
+.phrase {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  letter-spacing: -0.01em;
+}
+
+@media (min-width: 30rem) {
+  .phrase {
+    font-size: var(--text-2xl);
+    line-height: var(--text-2xl--line-height);
+  }
+}
+
+.message {
+  margin-block-start: calc(var(--step) * 2);
+  margin-inline-start: var(--indent);
+  max-width: 52ch;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
   color: var(--muted-foreground);
+  text-wrap: balance;
 }
 
-.actions {
-  margin-top: 1.75rem;
+/* Uppercase has no descenders, so the rule can sit clear of the label and still read as
+   the label's own. */
+.home {
+  justify-self: start;
+  margin-block-start: calc(var(--step) * 2);
+  margin-inline-start: var(--indent);
+  padding-block: calc(var(--step) * 2);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.5em;
 }
 
-.button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.55rem 1.1rem;
-  border-radius: var(--radius);
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-  border: 1px solid transparent;
-  transition:
-    filter var(--duration-slow) var(--ease-out),
-    transform var(--duration-slow) var(--ease-out);
-}
 
-.button:hover {
-  filter: brightness(1.06);
-}
-
-.button:active {
-  transform: scale(0.97);
-}
-
-.button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
+/* Kept for the consumer layers that read it. Nothing this template draws uses it, and
+   an appended layer that animates its own rows resolves rise and --duration-slow
+   from here. */
 @keyframes rise {
   from {
     opacity: 0;
@@ -183,14 +333,5 @@ p {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  main {
-    animation: none;
-  }
-  .button {
-    transition: none;
   }
 }
