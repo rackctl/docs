@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.9",
-    "@biomejs/biome": "2.5.3",
+    "@biomejs/biome": "2.5.15",
     "@shuttering/error-pages": "0.4.0",
     "typescript": "^5.9.3"
   },
@@ -37,6 +37,7 @@
       "@emnapi/core": "^1.11.3",
       "@emnapi/runtime": "^1.11.3",
       "css-what": "^8.1.0",
+      "domutils": "^4.1.0",
       "fast-uri": "^3.1.9",
       "postcss": "^8.5.23"
     }
